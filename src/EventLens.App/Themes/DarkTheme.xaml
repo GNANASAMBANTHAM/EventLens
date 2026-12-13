@@ -1,0 +1,108 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Core Surfaces -->
+    <Color x:Key="BgWindowColor">#0B0E14</Color>
+    <Color x:Key="BgSurfaceColor">#111622</Color>
+    <Color x:Key="BgElevatedColor">#171E2E</Color>
+    <Color x:Key="BgInputColor">#0E131D</Color>
+    <Color x:Key="BgHoverColor">#1E273B</Color>
+    <Color x:Key="BgSelectedColor">#1B3252</Color>
+    <Color x:Key="BorderSubtleColor">#212A3E</Color>
+    <Color x:Key="BorderStrongColor">#2F3D58</Color>
+
+    <!-- Text -->
+    <Color x:Key="TextPrimaryColor">#F1F5F9</Color>
+    <Color x:Key="TextSecondaryColor">#94A3B8</Color>
+    <Color x:Key="TextMutedColor">#64748B</Color>
+
+    <!-- Accents -->
+    <Color x:Key="AccentPrimaryColor">#3B82F6</Color>
+    <Color x:Key="AccentHoverColor">#2563EB</Color>
+    <Color x:Key="AccentSoftColor">#172B4D</Color>
+    <Color x:Key="SuccessColor">#10B981</Color>
+    <Color x:Key="DangerColor">#EF4444</Color>
+
+    <!-- Severity -->
+    <Color x:Key="SevCritFgColor">#FDA4AF</Color>
+    <Color x:Key="SevCritBgColor">#3D1220</Color>
+    <Color x:Key="SevCritBarColor">#F43F5E</Color>
+
+    <Color x:Key="SevErrFgColor">#FCA5A5</Color>
+    <Color x:Key="SevErrBgColor">#3B1418</Color>
+    <Color x:Key="SevErrBarColor">#EF4444</Color>
+
+    <Color x:Key="SevWarnFgColor">#FCD34D</Color>
+    <Color x:Key="SevWarnBgColor">#38260B</Color>
+    <Color x:Key="SevWarnBarColor">#F59E0B</Color>
+
+    <Color x:Key="SevInfoFgColor">#7DD3FC</Color>
+    <Color x:Key="SevInfoBgColor">#0E2A3D</Color>
+    <Color x:Key="SevInfoBarColor">#38BDF8</Color>
+
+    <Color x:Key="SevVerbFgColor">#C4B5FD</Color>
+    <Color x:Key="SevVerbBgColor">#231A3E</Color>
+    <Color x:Key="SevVerbBarColor">#A78BFA</Color>
+
+    <Color x:Key="SevAuditOkFgColor">#6EE7B7</Color>
+    <Color x:Key="SevAuditOkBgColor">#0B2B23</Color>
+    <Color x:Key="SevAuditOkBarColor">#10B981</Color>
+
+    <Color x:Key="SevAuditFailFgColor">#FECDD3</Color>
+    <Color x:Key="SevAuditFailBgColor">#3E1122</Color>
+    <Color x:Key="SevAuditFailBarColor">#FB7185</Color>
+
+    <!-- Brushes -->
+    <SolidColorBrush x:Key="BgWindowBrush" Color="{StaticResource BgWindowColor}" />
+    <SolidColorBrush x:Key="BgSurfaceBrush" Color="{StaticResource BgSurfaceColor}" />
+    <SolidColorBrush x:Key="BgElevatedBrush" Color="{StaticResource BgElevatedColor}" />
+    <SolidColorBrush x:Key="BgInputBrush" Color="{StaticResource BgInputColor}" />
+    <SolidColorBrush x:Key="BgHoverBrush" Color="{StaticResource BgHoverColor}" />
+    <SolidColorBrush x:Key="BgSelectedBrush" Color="{StaticResource BgSelectedColor}" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="{StaticResource BorderStrongColor}" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
+
+    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="{StaticResource AccentPrimaryColor}" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="{StaticResource AccentSoftColor}" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessColor}" />
+    <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerColor}" />
+
+    <SolidColorBrush x:Key="SevCritFgBrush" Color="{StaticResource SevCritFgColor}" />
+    <SolidColorBrush x:Key="SevCritBgBrush" Color="{StaticResource SevCritBgColor}" />
+    <SolidColorBrush x:Key="SevCritBarBrush" Color="{StaticResource SevCritBarColor}" />
+
+    <SolidColorBrush x:Key="SevErrFgBrush" Color="{StaticResource SevErrFgColor}" />
+    <SolidColorBrush x:Key="SevErrBgBrush" Color="{StaticResource SevErrBgColor}" />
+    <SolidColorBrush x:Key="SevErrBarBrush" Color="{StaticResource SevErrBarColor}" />
+
+    <SolidColorBrush x:Key="SevWarnFgBrush" Color="{StaticResource SevWarnFgColor}" />
+    <SolidColorBrush x:Key="SevWarnBgBrush" Color="{StaticResource SevWarnBgColor}" />
+    <SolidColorBrush x:Key="SevWarnBarBrush" Color="{StaticResource SevWarnBarColor}" />
+
+    <SolidColorBrush x:Key="SevInfoFgBrush" Color="{StaticResource SevInfoFgColor}" />
+    <SolidColorBrush x:Key="SevInfoBgBrush" Color="{StaticResource SevInfoBgColor}" />
+    <SolidColorBrush x:Key="SevInfoBarBrush" Color="{StaticResource SevInfoBarColor}" />
+
+    <SolidColorBrush x:Key="SevVerbFgBrush" Color="{StaticResource SevVerbFgColor}" />
+    <SolidColorBrush x:Key="SevVerbBgBrush" Color="{StaticResource SevVerbBgColor}" />
+    <SolidColorBrush x:Key="SevVerbBarBrush" Color="{StaticResource SevVerbBarColor}" />
+
+    <SolidColorBrush x:Key="SevAuditOkFgBrush" Color="{StaticResource SevAuditOkFgColor}" />
+    <SolidColorBrush x:Key="SevAuditOkBgBrush" Color="{StaticResource SevAuditOkBgColor}" />
+    <SolidColorBrush x:Key="SevAuditOkBarBrush" Color="{StaticResource SevAuditOkBarColor}" />
+
+    <SolidColorBrush x:Key="SevAuditFailFgBrush" Color="{StaticResource SevAuditFailFgColor}" />
+    <SolidColorBrush x:Key="SevAuditFailBgBrush" Color="{StaticResource SevAuditFailBgColor}" />
+    <SolidColorBrush x:Key="SevAuditFailBarBrush" Color="{StaticResource SevAuditFailBarColor}" />
+
+    <!-- XML Syntax Colors -->
+    <SolidColorBrush x:Key="XmlPunctuationBrush" Color="#64748B" />
+    <SolidColorBrush x:Key="XmlTagBrush" Color="#60A5FA" />
+    <SolidColorBrush x:Key="XmlAttrNameBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="XmlAttrValueBrush" Color="#34D399" />
+    <SolidColorBrush x:Key="XmlTextBrush" Color="#E2E8F0" />
+</ResourceDictionary>

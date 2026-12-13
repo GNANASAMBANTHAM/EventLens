@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\EventLens.ico</ApplicationIcon>
+    <AssemblyName>EventLens</AssemblyName>
+    <RootNamespace>EventLens.App</RootNamespace>
+    <Product>EventLens — Windows Event Log Studio</Product>
+    <Description>Modern Windows Event Viewer GUI with unified timelines, live tailing, XPath queries, and .evtx analysis</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EventLens.Core\EventLens.Core.csproj" />
+  </ItemGroup>
+</Project>

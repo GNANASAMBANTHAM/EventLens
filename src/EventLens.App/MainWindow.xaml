@@ -1,0 +1,1670 @@
+<Window x:Class="EventLens.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:EventLens.App.Controls"
+        xmlns:models="clr-namespace:EventLens.Core.Models;assembly=EventLens.Core"
+        Title="EventLens — Windows Event Log Studio"
+        Width="1480"
+        Height="900"
+        MinWidth="1040"
+        MinHeight="660"
+        AllowDrop="True"
+        Drop="OnWindowDrop"
+        DragOver="OnWindowDragOver"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgWindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{StaticResource UiFont}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <Window.Resources>
+        <ContextMenu x:Key="EventRowContextMenu">
+            <MenuItem Header="Include only this Event ID"
+                      Command="{Binding PlacementTarget.Tag.IncludeEventIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Exclude this Event ID"
+                      Command="{Binding PlacementTarget.Tag.ExcludeEventIdCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator />
+            <MenuItem Header="Include only this Provider"
+                      Command="{Binding PlacementTarget.Tag.IncludeProviderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Exclude this Provider"
+                      Command="{Binding PlacementTarget.Tag.ExcludeProviderCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator />
+            <MenuItem Header="Toggle Bookmark (Ctrl+B)"
+                      Command="{Binding PlacementTarget.Tag.ToggleBookmarkCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <Separator />
+            <MenuItem Header="Copy Summary"
+                      Command="{Binding PlacementTarget.Tag.CopySummaryCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Copy Formatted Message"
+                      Command="{Binding PlacementTarget.Tag.CopyMessageCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Copy XML"
+                      Command="{Binding PlacementTarget.Tag.CopyXmlCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Copy JSON"
+                      Command="{Binding PlacementTarget.Tag.CopyJsonCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+        </ContextMenu>
+
+        <ContextMenu x:Key="EventFieldContextMenu">
+            <MenuItem Header="Filter events containing this value"
+                      Command="{Binding PlacementTarget.Tag.FilterByFieldValueCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                      CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+            <MenuItem Header="Copy field value" Click="OnCopyFieldValueClick" />
+        </ContextMenu>
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="F" Modifiers="Control" Command="{Binding ClearSearchCommand}" />
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="R" Modifiers="Control" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenEvtxCommand}" />
+        <KeyBinding Key="B" Modifiers="Control" Command="{Binding ToggleBookmarkCommand}" />
+    </Window.InputBindings>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" /> <!-- Row 0: Primary Header -->
+            <RowDefinition Height="Auto" /> <!-- Row 1: Time & Query Sub-Toolbar -->
+            <RowDefinition Height="Auto" /> <!-- Row 2: Collapsible XPath Drawer -->
+            <RowDefinition Height="*" />    <!-- Row 3: Main 3-Column Studio -->
+            <RowDefinition Height="Auto" /> <!-- Row 4: Bottom Status Bar -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. PRIMARY HEADER BAR -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource BgSurfaceBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" MinWidth="240" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left: Sidebar Toggle + App Brand + Active Source Pill -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton IsChecked="{Binding IsSidebarVisible}"
+                                  Style="{StaticResource PillToggleStyle}"
+                                  ToolTip="Toggle Sidebar"
+                                  Width="32"
+                                  Height="32"
+                                  Padding="0"
+                                  Margin="0,0,10,0">
+                        <TextBlock Text="&#xE700;" Style="{StaticResource FluentGlyphStyle}" FontSize="13" />
+                    </ToggleButton>
+
+                    <Image x:Name="BrandLogoImage"
+                           Width="30"
+                           Height="30"
+                           Margin="0,0,10,0"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+
+                    <TextBlock Text="EventLens"
+                               FontFamily="{StaticResource DisplayFont}"
+                               FontWeight="SemiBold"
+                               FontSize="15"
+                               VerticalAlignment="Center"
+                               Margin="0,0,10,0" />
+
+                    <Border Background="{DynamicResource BgElevatedBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="9,4"
+                            VerticalAlignment="Center"
+                            Margin="0,0,14,0">
+                        <TextBlock Text="{Binding ActiveSourceTitle}"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   MaxWidth="210"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Center: Search Input -->
+                <Grid Grid.Column="1" HorizontalAlignment="Stretch" MaxWidth="620" Margin="0,0,14,0" VerticalAlignment="Center">
+                    <Border Background="{DynamicResource BgInputBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Height="34">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="32" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0"
+                                       Text="&#xE721;"
+                                       Style="{StaticResource FluentGlyphStyle}"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+
+                            <Grid Grid.Column="1" VerticalAlignment="Center">
+                                <TextBox x:Name="SearchBox"
+                                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                         Background="Transparent"
+                                         Foreground="{DynamicResource TextPrimaryBrush}"
+                                         CaretBrush="{DynamicResource AccentPrimaryBrush}"
+                                         BorderThickness="0"
+                                         Padding="0"
+                                         VerticalContentAlignment="Center"
+                                         FontFamily="{StaticResource UiFont}"
+                                         FontSize="12.5" />
+                                <TextBlock Text="Search messages, Event ID, provider, user... (Ctrl+F)"
+                                           IsHitTestVisible="False"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource EmptyToVis}}" />
+                            </Grid>
+
+                            <Button Grid.Column="2"
+                                    Command="{Binding ClearSearchCommand}"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Foreground="{DynamicResource TextMutedBrush}"
+                                    Width="26"
+                                    Height="26"
+                                    Padding="0"
+                                    Visibility="{Binding SearchText, Converter={StaticResource NotEmptyToVis}}">
+                                <TextBlock Text="&#xE711;" Style="{StaticResource FluentGlyphStyle}" FontSize="10" />
+                            </Button>
+
+                            <ToggleButton Grid.Column="3"
+                                          IsChecked="{Binding UseRegex}"
+                                          Style="{StaticResource PillToggleStyle}"
+                                          ToolTip="Use Regular Expression"
+                                          MinHeight="24"
+                                          Height="24"
+                                          Padding="8,0"
+                                          Margin="4,0,3,0">
+                                <TextBlock Text=".*" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="SemiBold" />
+                            </ToggleButton>
+
+                            <ToggleButton Grid.Column="4"
+                                          IsChecked="{Binding CaseSensitive}"
+                                          Style="{StaticResource PillToggleStyle}"
+                                          ToolTip="Match Case"
+                                          MinHeight="24"
+                                          Height="24"
+                                          Padding="8,0"
+                                          Margin="0,0,5,0">
+                                <TextBlock Text="Aa" FontFamily="{StaticResource UiFont}" FontSize="11.5" FontWeight="SemiBold" />
+                            </ToggleButton>
+                        </Grid>
+                    </Border>
+
+                    <!-- Regex error badge -->
+                    <Border Background="{DynamicResource SevErrBgBrush}"
+                            BorderBrush="{DynamicResource SevErrBarBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="8,3"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,-24"
+                            Panel.ZIndex="10"
+                            Visibility="{Binding RegexError, Converter={StaticResource NotEmptyToVis}}">
+                        <TextBlock Text="{Binding RegexError}"
+                                   Foreground="{DynamicResource SevErrFgBrush}"
+                                   FontSize="11" />
+                    </Border>
+                </Grid>
+
+                <!-- Right: Primary Actions -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton IsChecked="{Binding IsLiveTailing}"
+                                  Style="{StaticResource PillToggleStyle}"
+                                  ToolTip="Stream live events in real time (Ctrl+L)"
+                                  Height="32"
+                                  Margin="0,0,6,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsLiveTailing}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="Live Tail" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <ToggleButton IsChecked="{Binding IsLivePaused}"
+                                  Style="{StaticResource PillToggleStyle}"
+                                  Height="32"
+                                  Margin="0,0,6,0"
+                                  Visibility="{Binding IsLiveTailing, Converter={StaticResource BoolToVis}}"
+                                  ToolTip="Pause live updates without dropping incoming events">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE769;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" />
+                            <TextBlock FontSize="12" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Pause" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsLivePaused}" Value="True">
+                                                <Setter Property="Text" Value="{Binding PausedBufferedCount, StringFormat='Resume (+{0})'}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <Button Command="{Binding RefreshCommand}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Height="32"
+                            Margin="0,0,6,0"
+                            ToolTip="Refresh Events (F5)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE72C;" Style="{StaticResource FluentGlyphStyle}" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="Refresh" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button Command="{Binding OpenEvtxCommand}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Height="32"
+                            Margin="0,0,6,0"
+                            ToolTip="Open offline .evtx file (Ctrl+O)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8E5;" Style="{StaticResource FluentGlyphStyle}" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="Open .evtx" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="ExportMenuButton"
+                            Click="OnExportDropdownClick"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Height="32"
+                            Margin="0,0,6,0"
+                            ToolTip="Export filtered events">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xEDE1;" Style="{StaticResource FluentGlyphStyle}" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="Export" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBlock Text="&#xE70D;" Style="{StaticResource FluentGlyphStyle}" FontSize="9" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="ExportContextMenu">
+                                <MenuItem Header="Export filtered to CSV..." Command="{Binding ExportCsvCommand}" />
+                                <MenuItem Header="Export filtered to JSON..." Command="{Binding ExportJsonCommand}" />
+                                <Separator />
+                                <MenuItem Header="Export active log to .evtx..." Command="{Binding ExportEvtxCommand}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+
+                    <Button Command="{Binding OpenSettingsCommand}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Height="32"
+                            Width="32"
+                            Padding="0"
+                            Margin="0,0,6,0"
+                            ToolTip="Settings &amp; About EventLens">
+                        <TextBlock Text="&#xE713;" Style="{StaticResource FluentGlyphStyle}" FontSize="13" />
+                    </Button>
+
+                    <Button Command="{Binding ToggleThemeCommand}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            Height="32"
+                            Width="32"
+                            Padding="0"
+                            Margin="0,0,6,0"
+                            ToolTip="Switch Dark / Light Theme">
+                        <TextBlock FontSize="13">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource FluentGlyphStyle}">
+                                    <Setter Property="Text" Value="&#xE706;" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDarkTheme}" Value="False">
+                                            <Setter Property="Text" Value="&#xE708;" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+
+                    <ToggleButton IsChecked="{Binding IsInspectorVisible}"
+                                  Style="{StaticResource PillToggleStyle}"
+                                  Height="32"
+                                  ToolTip="Toggle Details Inspector">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8A0;" Style="{StaticResource FluentGlyphStyle}" FontSize="12" Margin="0,0,6,0" />
+                            <TextBlock Text="Inspector" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2. TIME & QUERY SUB-TOOLBAR -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource BgSurfaceBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,6">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="TIME WINDOW" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                    <Border Background="{DynamicResource BgInputBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="2"
+                            Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton GroupName="TimeRange" Content="15m" IsChecked="{Binding IsTime15m}" Style="{StaticResource TimeChipStyle}" />
+                            <RadioButton GroupName="TimeRange" Content="1h" IsChecked="{Binding IsTime1h}" Style="{StaticResource TimeChipStyle}" />
+                            <RadioButton GroupName="TimeRange" Content="6h" IsChecked="{Binding IsTime6h}" Style="{StaticResource TimeChipStyle}" />
+                            <RadioButton GroupName="TimeRange" Content="24h" IsChecked="{Binding IsTime24h}" Style="{StaticResource TimeChipStyle}" />
+                            <RadioButton GroupName="TimeRange" Content="7d" IsChecked="{Binding IsTime7d}" Style="{StaticResource TimeChipStyle}" />
+                            <RadioButton GroupName="TimeRange" Content="All" IsChecked="{Binding IsTimeAll}" Style="{StaticResource TimeChipStyle}" />
+                            <RadioButton GroupName="TimeRange" Content="Custom" IsChecked="{Binding IsTimeCustom}" Style="{StaticResource TimeChipStyle}" />
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="LIMIT" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" Margin="4,0,8,0" />
+                    <ComboBox ItemsSource="{Binding MaxRecordOptions}"
+                              SelectedItem="{Binding SelectedMaxRecords}"
+                              Style="{StaticResource ModernComboBoxStyle}"
+                              Width="118"
+                              Height="28"
+                              ToolTip="Max records loaded per log source" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Click="OnCommonQueriesDropdownClick"
+                            Style="{StaticResource ModernButtonStyle}"
+                            MinHeight="28"
+                            Height="28"
+                            Padding="9,0"
+                            Margin="0,0,6,0"
+                            ToolTip="Run a common Windows log search query">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" />
+                            <TextBlock Text="Common Queries" FontSize="11.5" VerticalAlignment="Center" Margin="0,0,4,0" />
+                            <TextBlock Text="&#xE70D;" Style="{StaticResource FluentGlyphStyle}" FontSize="9" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="System + App Errors (24h)" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-core-errors" />
+                                <MenuItem Header="All Critical &amp; Errors (7d)" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-all-critical" />
+                                <MenuItem Header="Power, Crashes &amp; Reboots (7d)" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-boot-power" />
+                                <MenuItem Header="Application Crashes &amp; Hangs" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-app-crashes" />
+                                <MenuItem Header="Service Crashes &amp; Failures" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-service-changes" />
+                                <MenuItem Header="Disk, Storage &amp; NTFS Warnings" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-storage-disk" />
+                                <MenuItem Header="Network, Wi-Fi &amp; DNS Issues" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-network-dns" />
+                                <MenuItem Header="Windows Update &amp; Setup Installs" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-windows-update" />
+                                <Separator />
+                                <MenuItem Header="Security: Logons &amp; Failures (Admin)" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-security-logons" />
+                                <MenuItem Header="Security: Failed Logons Only (4625)" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-security-failed-only" />
+                                <MenuItem Header="Security: Account &amp; Group Changes" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-security-accounts" />
+                                <MenuItem Header="Security: Audit Cleared &amp; Processes" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-security-audit-clear" />
+                                <Separator />
+                                <MenuItem Header="Remote Desktop (RDP) Sessions" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-rdp-sessions" />
+                                <MenuItem Header="PowerShell Script &amp; Engine Activity" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-powershell" />
+                                <MenuItem Header="Scheduled Task Runs &amp; Failures" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-task-scheduler" />
+                                <MenuItem Header="Windows Defender Threats &amp; Scans" Command="{Binding ApplyPresetByIdCommand}" CommandParameter="builtin-defender" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+
+                    <ToggleButton IsChecked="{Binding BookmarkedOnly}"
+                                  Style="{StaticResource PillToggleStyle}"
+                                  MinHeight="28"
+                                  Height="28"
+                                  Padding="9,0"
+                                  Margin="0,0,6,0"
+                                  ToolTip="Show only bookmarked events">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE735;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Foreground="#F59E0B" Margin="0,0,5,0" />
+                            <TextBlock Text="Bookmarked" FontSize="11.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+
+                    <Button Command="{Binding ToggleSortDirectionCommand}"
+                            Style="{StaticResource ModernButtonStyle}"
+                            MinHeight="28"
+                            Height="28"
+                            Padding="9,0"
+                            Margin="0,0,6,0"
+                            ToolTip="Toggle Newest / Oldest Sort Order">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8CB;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" />
+                            <TextBlock Text="Sort Order" FontSize="11.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <ToggleButton IsChecked="{Binding IsXPathDrawerOpen}"
+                                  Style="{StaticResource PillToggleStyle}"
+                                  MinHeight="28"
+                                  Height="28"
+                                  Padding="9,0"
+                                  ToolTip="Inspect or edit Windows XPath 1.0 query">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE943;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" />
+                            <TextBlock Text="XPath Query" FontFamily="{StaticResource MonoFont}" FontSize="11.5" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 3. COLLAPSIBLE XPATH BAR -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource BgElevatedBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="12,8"
+                Visibility="{Binding IsXPathDrawerOpen, Converter={StaticResource BoolToVis}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0"
+                           Text="XPATH 1.0"
+                           Style="{StaticResource SectionLabelStyle}"
+                           VerticalAlignment="Center"
+                           Margin="0,0,10,0" />
+
+                <TextBox Grid.Column="1"
+                         Text="{Binding XPathEditorText, UpdateSourceTrigger=PropertyChanged}"
+                         Style="{StaticResource ModernTextBoxStyle}"
+                         FontFamily="{StaticResource MonoFont}"
+                         FontSize="12"
+                         Height="30"
+                         Margin="0,0,8,0" />
+
+                <Button Grid.Column="2"
+                        Content="Run XPath"
+                        Command="{Binding ApplyCustomXPathCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Height="30"
+                        Padding="12,0"
+                        Margin="0,0,6,0" />
+
+                <Button Grid.Column="3"
+                        Content="Copy"
+                        Command="{Binding CopyXPathCommand}"
+                        Style="{StaticResource ModernButtonStyle}"
+                        Height="30"
+                        Margin="0,0,6,0" />
+
+                <Button Grid.Column="4"
+                        Content="Reset"
+                        Command="{Binding ResetCustomXPathCommand}"
+                        Style="{StaticResource ModernButtonStyle}"
+                        Height="30" />
+            </Grid>
+        </Border>
+
+        <!-- 4. MAIN 3-COLUMN STUDIO -->
+        <Grid Grid.Row="3">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" /> <!-- Sidebar -->
+                <ColumnDefinition Width="Auto" /> <!-- Splitter 1 -->
+                <ColumnDefinition Width="*" MinWidth="460" /> <!-- Center Grid + Histogram -->
+                <ColumnDefinition Width="Auto" /> <!-- Splitter 2 -->
+                <ColumnDefinition Width="Auto" /> <!-- Inspector -->
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT SIDEBAR -->
+            <Border Grid.Column="0"
+                    Width="296"
+                    Background="{DynamicResource BgSurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="0,0,1,0"
+                    Visibility="{Binding IsSidebarVisible, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" /> <!-- Sidebar Mode Switcher -->
+                        <RowDefinition Height="*" />    <!-- Active Sidebar Panel -->
+                    </Grid.RowDefinitions>
+
+                    <!-- Segmented Sidebar Switcher -->
+                    <Border Grid.Row="0"
+                            Margin="12,10,12,8"
+                            Background="{DynamicResource BgInputBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Padding="3">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <RadioButton Grid.Column="0"
+                                         GroupName="SidebarTab"
+                                         IsChecked="{Binding IsChannelsTabSelected}"
+                                         Style="{StaticResource TimeChipStyle}">
+                                <TextBlock Text="{Binding TotalChannelCount, StringFormat='Sources ({0:N0})'}" />
+                            </RadioButton>
+                            <RadioButton Grid.Column="1"
+                                         GroupName="SidebarTab"
+                                         IsChecked="{Binding IsQueriesTabSelected}"
+                                         Style="{StaticResource TimeChipStyle}">
+                                <TextBlock Text="{Binding Presets.Count, StringFormat='Queries ({0})'}" />
+                            </RadioButton>
+                        </Grid>
+                    </Border>
+
+                    <!-- PANEL A: LOG SOURCES & CHANNELS -->
+                    <Grid Grid.Row="1" Visibility="{Binding IsChannelsTabSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" /> <!-- Quick Core -->
+                            <RowDefinition Height="Auto" /> <!-- Opened EVTX -->
+                            <RowDefinition Height="Auto" /> <!-- Channel Search + Merge Checked -->
+                            <RowDefinition Height="*" />    <!-- Channel Tree -->
+                        </Grid.RowDefinitions>
+
+                        <!-- Quick Core Channels -->
+                        <StackPanel Grid.Row="0" Margin="12,2,12,8">
+                            <TextBlock Text="CORE WINDOWS LOGS" Style="{StaticResource SectionLabelStyle}" Margin="2,0,0,7" />
+
+                            <Button Command="{Binding MergeCoreLogsCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    HorizontalContentAlignment="Left"
+                                    Height="34"
+                                    Padding="10,0"
+                                    Margin="0,0,0,8"
+                                    ToolTip="Merge Application, Security, System, Setup &amp; ForwardedEvents chronologically">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE945;" Style="{StaticResource FluentGlyphStyle}" FontSize="12" Margin="0,0,7,0" Foreground="White" />
+                                    <TextBlock Text="All Windows Logs (Unified)" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="6" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="6" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Button Grid.Row="0" Grid.Column="0" Content="Application" Command="{Binding SelectChannelQuickCommand}" CommandParameter="Application"
+                                        Style="{StaticResource ModernButtonStyle}" Height="29" />
+                                <Button Grid.Row="0" Grid.Column="2" Command="{Binding SelectChannelQuickCommand}" CommandParameter="Security"
+                                        Style="{StaticResource ModernButtonStyle}" Height="29">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE72E;" Style="{StaticResource FluentGlyphStyle}" FontSize="10" Margin="0,0,5,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="Security" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Row="2" Grid.Column="0" Content="System" Command="{Binding SelectChannelQuickCommand}" CommandParameter="System"
+                                        Style="{StaticResource ModernButtonStyle}" Height="29" />
+                                <Button Grid.Row="2" Grid.Column="2" Content="Setup" Command="{Binding SelectChannelQuickCommand}" CommandParameter="Setup"
+                                        Style="{StaticResource ModernButtonStyle}" Height="29" />
+                                <Button Grid.Row="4" Grid.Column="0" Content="ForwardedEvents" Command="{Binding SelectChannelQuickCommand}" CommandParameter="ForwardedEvents"
+                                        Style="{StaticResource ModernButtonStyle}" Height="29" FontSize="11.5" />
+                                <Button Grid.Row="4" Grid.Column="2" Content="PowerShell" Command="{Binding SelectChannelQuickCommand}" CommandParameter="Windows PowerShell"
+                                        Style="{StaticResource ModernButtonStyle}" Height="29" FontSize="11.5" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Opened Offline EVTX Files -->
+                        <StackPanel Grid.Row="1"
+                                    Margin="12,4,12,6"
+                                    Visibility="{Binding OpenedFileNodes.Count, Converter={StaticResource NotEmptyToVis}}">
+                            <TextBlock Text="OPENED .EVTX FILES" Style="{StaticResource SectionLabelStyle}" Margin="2,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding OpenedFileNodes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type models:ChannelNode}">
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Click="OnOpenedFileClick"
+                                                    Tag="{Binding}"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    HorizontalContentAlignment="Left"
+                                                    ToolTip="{Binding FullPath}">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE8A5;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,6,0" />
+                                                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Grid.Column="1"
+                                                    Width="24"
+                                                    Height="24"
+                                                    Padding="0"
+                                                    Command="{Binding DataContext.RemoveOpenedFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource GhostButtonStyle}">
+                                                <TextBlock Text="&#xE711;" Style="{StaticResource FluentGlyphStyle}" FontSize="9" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+
+                        <!-- Channel Explorer Filter + Multi-Select Merge Bar -->
+                        <StackPanel Grid.Row="2" Margin="12,6,12,6">
+                            <Grid Margin="2,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding TotalChannelCount, StringFormat='ALL LOG SOURCES ({0:N0})'}" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="Check to merge" Foreground="{DynamicResource TextMutedBrush}" FontSize="10.5" VerticalAlignment="Center" />
+                            </Grid>
+
+                            <Grid>
+                                <TextBox x:Name="ChannelFilterBox"
+                                         Text="{Binding ChannelFilterText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource ModernTextBoxStyle}"
+                                         Height="30"
+                                         FontSize="12" />
+                                <TextBlock Text="Filter channels (Security, Task, Defender...)"
+                                           IsHitTestVisible="False"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="10,0,8,0"
+                                           FontSize="11.5"
+                                           Visibility="{Binding Text, ElementName=ChannelFilterBox, Converter={StaticResource EmptyToVis}}" />
+                            </Grid>
+
+                            <Grid Margin="0,6,0,0"
+                                  Visibility="{Binding CheckedChannelsCount, Converter={StaticResource NotEmptyToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0"
+                                        Command="{Binding LoadCheckedChannelsCommand}"
+                                        Style="{StaticResource PrimaryButtonStyle}"
+                                        Height="28">
+                                    <TextBlock Text="{Binding CheckedChannelsCount, StringFormat='Merge Checked ({0})'}" FontSize="11.5" />
+                                </Button>
+                                <Button Grid.Column="2"
+                                        Content="Clear"
+                                        Command="{Binding ClearCheckedChannelsCommand}"
+                                        Style="{StaticResource ModernButtonStyle}"
+                                        Height="28"
+                                        Padding="10,0" />
+                            </Grid>
+                        </StackPanel>
+
+                        <!-- Channel Tree -->
+                        <TreeView Grid.Row="3"
+                                  x:Name="ChannelsTree"
+                                  ItemsSource="{Binding ChannelRoots}"
+                                  ItemContainerStyle="{StaticResource ModernTreeViewItemStyle}"
+                                  Background="Transparent"
+                                  BorderThickness="0"
+                                  Margin="8,0,8,10"
+                                  SelectedItemChanged="OnChannelTreeSelected">
+                            <TreeView.ItemTemplate>
+                                <HierarchicalDataTemplate DataType="{x:Type models:ChannelNode}" ItemsSource="{Binding Children}">
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                                                  Style="{StaticResource CompactCheckBoxStyle}"
+                                                  Checked="OnChannelCheckChanged"
+                                                  Unchecked="OnChannelCheckChanged"
+                                                  Margin="0,0,6,0"
+                                                  Visibility="{Binding IsChannel, Converter={StaticResource BoolToVis}}" />
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="&#xE72E;"
+                                                   FontFamily="{StaticResource IconFont}"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="6,0,0,0"
+                                                   Visibility="{Binding RequiresElevation, Converter={StaticResource BoolToVis}}" />
+                                    </StackPanel>
+                                </HierarchicalDataTemplate>
+                            </TreeView.ItemTemplate>
+                        </TreeView>
+                    </Grid>
+
+                    <!-- PANEL B: COMMON QUERIES & SAVED CUSTOM VIEWS -->
+                    <Grid Grid.Row="1" Visibility="{Binding IsQueriesTabSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="14,2,12,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="COMMON &amp; SAVED QUERIES" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Content="+ Save View"
+                                    Command="{Binding SavePresetCommand}"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Foreground="{DynamicResource AccentPrimaryBrush}"
+                                    FontWeight="SemiBold"
+                                    FontSize="11.5"
+                                    Padding="6,2" />
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="12,0,12,8">
+                            <TextBox x:Name="PresetFilterBox"
+                                     Text="{Binding PresetFilterText, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource ModernTextBoxStyle}"
+                                     Height="30"
+                                     FontSize="12" />
+                            <TextBlock Text="Search queries (Security, Crash, RDP...)"
+                                       IsHitTestVisible="False"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="10,0,8,0"
+                                       FontSize="11.5"
+                                       Visibility="{Binding Text, ElementName=PresetFilterBox, Converter={StaticResource EmptyToVis}}" />
+                        </Grid>
+
+                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Margin="10,0,10,10">
+                            <ItemsControl ItemsSource="{Binding FilteredPresets}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type models:SavedViewPreset}">
+                                        <Border Background="{DynamicResource BgInputBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Margin="0,0,0,6"
+                                                Padding="2">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <Button Grid.Column="0"
+                                                        Command="{Binding DataContext.ApplyPresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        Style="{StaticResource GhostButtonStyle}"
+                                                        HorizontalContentAlignment="Left"
+                                                        Padding="8,7">
+                                                    <StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                                            <Border Background="{DynamicResource AccentSoftBrush}"
+                                                                    CornerRadius="4"
+                                                                    Padding="5,1"
+                                                                    Margin="0,0,6,0"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Category}"
+                                                                           Foreground="{DynamicResource AccentPrimaryBrush}"
+                                                                           FontFamily="{StaticResource SmallFont}"
+                                                                           FontSize="10"
+                                                                           FontWeight="Bold" />
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontWeight="SemiBold"
+                                                                       FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding Description}"
+                                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                                   FontSize="11"
+                                                                   TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </Button>
+
+                                                <Button Grid.Column="1"
+                                                        Style="{StaticResource GhostButtonStyle}"
+                                                        Width="24"
+                                                        Height="24"
+                                                        Padding="0"
+                                                        VerticalAlignment="Top"
+                                                        Margin="0,4,4,0"
+                                                        Foreground="{DynamicResource TextMutedBrush}"
+                                                        Command="{Binding DataContext.DeletePresetCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip="Delete Custom View"
+                                                        Visibility="{Binding IsBuiltIn, Converter={StaticResource InverseBoolToVis}}">
+                                                    <TextBlock Text="&#xE711;" Style="{StaticResource FluentGlyphStyle}" FontSize="9" />
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1"
+                          Width="3"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Stretch"
+                          Background="Transparent"
+                          Visibility="{Binding IsSidebarVisible, Converter={StaticResource BoolToVis}}" />
+
+            <!-- CENTER WORKSPACE -->
+            <Grid Grid.Column="2" Background="{DynamicResource BgWindowBrush}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" /> <!-- Banners -->
+                    <RowDefinition Height="Auto" /> <!-- Severity Filter Pills -->
+                    <RowDefinition Height="Auto" /> <!-- Active Filter Chips -->
+                    <RowDefinition Height="Auto" /> <!-- Timeline Histogram -->
+                    <RowDefinition Height="*" />    <!-- Virtualized Event DataGrid -->
+                </Grid.RowDefinitions>
+
+                <!-- Banners -->
+                <StackPanel Grid.Row="0">
+                    <Border Background="{DynamicResource SevWarnBgBrush}"
+                            BorderBrush="{DynamicResource SevWarnBarBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="14,8"
+                            Visibility="{Binding ShowElevationBanner, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding ElevationBannerText}"
+                                       Foreground="{DynamicResource SevWarnFgBrush}"
+                                       FontWeight="Medium"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Command="{Binding RestartAsAdminCommand}"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="12,0"
+                                    Height="30">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xEA18;" Style="{StaticResource FluentGlyphStyle}" FontSize="12" Margin="0,0,6,0" Foreground="White" />
+                                    <TextBlock Text="Restart as Administrator" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <Border Background="{DynamicResource SevErrBgBrush}"
+                            BorderBrush="{DynamicResource SevErrBarBrush}"
+                            BorderThickness="0,0,0,1"
+                            Padding="14,7"
+                            Visibility="{Binding WarningBannerText, Converter={StaticResource NotEmptyToVis}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding WarningBannerText}"
+                                       Foreground="{DynamicResource SevErrFgBrush}"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="1"
+                                    Content="Dismiss"
+                                    Command="{Binding DismissWarningCommand}"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Foreground="{DynamicResource SevErrFgBrush}" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <!-- Severity Filter Pills -->
+                <Border Grid.Row="1"
+                        Background="{DynamicResource BgSurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="12,7">
+                    <WrapPanel VerticalAlignment="Center">
+                        <ToggleButton IsChecked="{Binding FilterCritical}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevCritBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding CritCount, StringFormat='Critical ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <ToggleButton IsChecked="{Binding FilterError}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevErrBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ErrCount, StringFormat='Error ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <ToggleButton IsChecked="{Binding FilterWarning}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevWarnBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding WarnCount, StringFormat='Warning ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <ToggleButton IsChecked="{Binding FilterInformation}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevInfoBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding InfoCount, StringFormat='Info ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <ToggleButton IsChecked="{Binding FilterVerbose}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevVerbBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding VerbCount, StringFormat='Verbose ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <ToggleButton IsChecked="{Binding FilterAuditFailure}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2"
+                                      Visibility="{Binding AuditFailCount, Converter={StaticResource NotEmptyToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevAuditFailBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding AuditFailCount, StringFormat='Audit Fail ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+
+                        <ToggleButton IsChecked="{Binding FilterAuditSuccess}" Style="{StaticResource SeverityChipToggleStyle}" Margin="0,2,6,2"
+                                      Visibility="{Binding AuditOkCount, Converter={StaticResource NotEmptyToVis}}">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource SevAuditOkBarBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding AuditOkCount, StringFormat='Audit OK ({0})'}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+                    </WrapPanel>
+                </Border>
+
+                <!-- Active Filter Chips -->
+                <Border Grid.Row="2"
+                        Background="{DynamicResource BgSurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="12,6"
+                        Visibility="{Binding ActiveFilterChips.Count, Converter={StaticResource NotEmptyToVis}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <ItemsControl Grid.Column="0" ItemsSource="{Binding ActiveFilterChips}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource AccentSoftBrush}"
+                                            BorderBrush="{DynamicResource AccentPrimaryBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="12"
+                                            Padding="10,3"
+                                            Margin="0,2,6,2">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}" FontSize="11.5" VerticalAlignment="Center" />
+                                            <Button Command="{Binding RemoveCommand}"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    MinHeight="16"
+                                                    Height="16"
+                                                    Width="16"
+                                                    Padding="0"
+                                                    Margin="6,0,0,0"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE711;" Style="{StaticResource FluentGlyphStyle}" FontSize="8" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Button Grid.Column="1"
+                                Content="Clear All"
+                                Command="{Binding ClearAllFiltersCommand}"
+                                Style="{StaticResource GhostButtonStyle}"
+                                Foreground="{DynamicResource AccentPrimaryBrush}"
+                                FontSize="11.5"
+                                FontWeight="SemiBold"
+                                VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Timeline Histogram -->
+                <Border Grid.Row="3"
+                        Background="{DynamicResource BgSurfaceBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="12,6,12,4">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="74" />
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="EVENT TIMELINE" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="Click or drag bars to zoom time range"
+                                       Foreground="{DynamicResource TextMutedBrush}"
+                                       FontSize="10.5"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+
+                        <controls:TimelineHistogramControl x:Name="TimelineControl"
+                                                           Grid.Row="1"
+                                                           Buckets="{Binding TimelineBuckets}" />
+                    </Grid>
+                </Border>
+
+                <!-- Virtualized Event Stream Grid -->
+                <Grid Grid.Row="4">
+                    <DataGrid x:Name="EventsGrid"
+                              ItemsSource="{Binding FilteredEvents}"
+                              SelectedItem="{Binding SelectedEvent, Mode=TwoWay}"
+                              PreviewKeyDown="OnEventsGridPreviewKeyDown"
+                              Style="{StaticResource ModernDataGridStyle}"
+                              ColumnHeaderStyle="{StaticResource ModernDataGridColumnHeaderStyle}"
+                              CellStyle="{StaticResource ModernDataGridCellStyle}">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource ModernDataGridRowStyle}">
+                                <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=DataGrid}}" />
+                                <Setter Property="ContextMenu" Value="{StaticResource EventRowContextMenu}" />
+                                <EventSetter Event="PreviewMouseLeftButtonDown" Handler="OnEventRowMouseDown" />
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <!-- Severity Accent Bar -->
+                            <DataGridTemplateColumn Header="" Width="10" CanUserResize="False" CellStyle="{StaticResource FlushDataGridCellStyle}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Width="3" Height="22" CornerRadius="1.5"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                Background="{Binding Severity, Converter={StaticResource SevBarBrush}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Bookmark Star -->
+                            <DataGridTemplateColumn Width="34" CanUserResize="False" CellStyle="{StaticResource FlushDataGridCellStyle}">
+                                <DataGridTemplateColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="&#xE734;" FontFamily="{StaticResource IconFont}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.HeaderTemplate>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Command="{Binding DataContext.ToggleBookmarkCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource GhostButtonStyle}"
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center">
+                                            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="&#xE734;" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsBookmarked}" Value="True">
+                                                                <Setter Property="Text" Value="&#xE735;" />
+                                                                <Setter Property="Foreground" Value="#F59E0B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Button>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Severity Badge -->
+                            <DataGridTemplateColumn Header="LEVEL" Width="82" SortMemberPath="Severity">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{Binding Severity, Converter={StaticResource SevBgBrush}}"
+                                                CornerRadius="4"
+                                                Padding="7,2"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding SeverityLabel}"
+                                                       Foreground="{Binding Severity, Converter={StaticResource SevFgBrush}}"
+                                                       FontFamily="{StaticResource SmallFont}"
+                                                       FontSize="10.5"
+                                                       FontWeight="Bold" />
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+
+                            <!-- Timestamp -->
+                            <DataGridTextColumn Header="TIMESTAMP"
+                                                Binding="{Binding TimeCreatedLocal, StringFormat='yyyy-MM-dd HH:mm:ss.fff'}"
+                                                Width="176"
+                                                ElementStyle="{StaticResource GridMonoCellStyle}" />
+
+                            <!-- Event ID -->
+                            <DataGridTextColumn Header="EVENT ID"
+                                                Binding="{Binding EventId}"
+                                                Width="80">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GridMonoCellStyle}">
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- Channel -->
+                            <DataGridTextColumn Header="CHANNEL"
+                                                Binding="{Binding Channel}"
+                                                Width="120">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GridTextCellStyle}">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- Provider -->
+                            <DataGridTextColumn Header="PROVIDER"
+                                                Binding="{Binding ProviderName}"
+                                                Width="195">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GridTextCellStyle}">
+                                        <Setter Property="FontWeight" Value="Medium" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+
+                            <!-- Summary Message -->
+                            <DataGridTextColumn Header="MESSAGE SUMMARY"
+                                                Binding="{Binding SummaryMessage}"
+                                                Width="*"
+                                                ElementStyle="{StaticResource GridTextCellStyle}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Loading Overlay -->
+                    <Border Background="{DynamicResource BgSurfaceBrush}"
+                            Opacity="0.92"
+                            Visibility="{Binding IsLoading, Converter={StaticResource BoolToVis}}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <ProgressBar IsIndeterminate="True" Width="220" Height="4" Foreground="{DynamicResource AccentPrimaryBrush}" Margin="0,0,0,10" />
+                            <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <GridSplitter Grid.Column="3"
+                          Width="4"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Stretch"
+                          Background="Transparent"
+                          Visibility="{Binding IsInspectorVisible, Converter={StaticResource BoolToVis}}" />
+
+            <!-- RIGHT INSPECTOR PANEL -->
+            <Border Grid.Column="4"
+                    Width="445"
+                    Background="{DynamicResource BgSurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                    BorderThickness="1,0,0,0"
+                    Visibility="{Binding IsInspectorVisible, Converter={StaticResource BoolToVis}}">
+                <Grid>
+                    <!-- No selection placeholder -->
+                    <StackPanel HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Margin="28"
+                                Visibility="{Binding SelectedEvent, Converter={StaticResource EmptyToVis}}">
+                        <TextBlock Text="Select an event to inspect"
+                                   FontFamily="{StaticResource DisplayFont}"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,0,0,6" />
+                        <TextBlock Text="View formatted messages, EventData fields, syntax-highlighted XML, and JSON payloads."
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="Wrap"
+                                   TextAlignment="Center"
+                                   FontSize="12.5" />
+                    </StackPanel>
+
+                    <!-- Selected Event Details -->
+                    <Grid Visibility="{Binding SelectedEvent, Converter={StaticResource NotEmptyToVis}}">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Header Summary Card -->
+                        <Border Grid.Row="0"
+                                Background="{DynamicResource BgElevatedBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="0,0,0,1"
+                                Padding="14,12">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Background="{Binding SelectedEvent.Severity, Converter={StaticResource SevBgBrush}}"
+                                            CornerRadius="5"
+                                            Padding="8,3"
+                                            VerticalAlignment="Center"
+                                            Margin="0,0,10,0">
+                                        <TextBlock Text="{Binding SelectedEvent.SeverityDisplayName}"
+                                                   Foreground="{Binding SelectedEvent.Severity, Converter={StaticResource SevFgBrush}}"
+                                                   FontFamily="{StaticResource SmallFont}"
+                                                   FontWeight="Bold"
+                                                   FontSize="11.5" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                        <TextBlock Text="{Binding SelectedEvent.EventId, StringFormat='Event ID {0}'}"
+                                                   FontFamily="{StaticResource DisplayFont}"
+                                                   FontSize="16"
+                                                   FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding SelectedEvent.ProviderName}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+
+                                    <Button Grid.Column="2"
+                                            Command="{Binding ToggleBookmarkCommand}"
+                                            Style="{StaticResource ModernButtonStyle}"
+                                            Height="30"
+                                            Padding="10,0"
+                                            ToolTip="Bookmark this event (Ctrl+B)">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock FontFamily="{StaticResource IconFont}" FontSize="12" Margin="0,0,6,0" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="&#xE734;" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedEvent.IsBookmarked}" Value="True">
+                                                                <Setter Property="Text" Value="&#xE735;" />
+                                                                <Setter Property="Foreground" Value="#F59E0B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock FontSize="12" VerticalAlignment="Center">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text" Value="Bookmark" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SelectedEvent.IsBookmarked}" Value="True">
+                                                                <Setter Property="Text" Value="Bookmarked" />
+                                                                <Setter Property="Foreground" Value="#F59E0B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Grid.Column="3"
+                                            Command="{Binding CloseInspectorCommand}"
+                                            Style="{StaticResource GhostButtonStyle}"
+                                            Width="30"
+                                            Height="30"
+                                            Padding="0"
+                                            Margin="6,0,0,0"
+                                            ToolTip="Close Inspector (Esc)">
+                                        <TextBlock Text="&#xE711;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" FontSize="11">
+                                    <Run Text="{Binding SelectedEvent.TimeCreatedLocal, Mode=OneWay, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss.fff}'}" />
+                                    <Run Text="  •  " />
+                                    <Run Text="{Binding SelectedEvent.RecordId, Mode=OneWay, StringFormat='Record #{0}'}" />
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- 4-Tab Inspector -->
+                        <TabControl Grid.Row="1"
+                                    Style="{StaticResource ModernTabControlStyle}"
+                                    ItemContainerStyle="{StaticResource ModernTabItemStyle}">
+                            <!-- Tab 1: Overview -->
+                            <TabItem Header="Overview">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+                                    <StackPanel>
+                                        <Border Background="{DynamicResource SevWarnBgBrush}"
+                                                CornerRadius="6"
+                                                Padding="10,7"
+                                                Margin="0,0,0,12"
+                                                Visibility="{Binding SelectedDetail.UsedFallbackFormatting, Converter={StaticResource BoolToVis}, FallbackValue=Collapsed}">
+                                            <TextBlock Text="Provider message template unavailable locally — showing extracted EventData summary."
+                                                       Foreground="{DynamicResource SevWarnFgBrush}"
+                                                       TextWrapping="Wrap"
+                                                       FontSize="11.5" />
+                                        </Border>
+
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="MESSAGE" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
+                                            <Button Grid.Column="1"
+                                                    Command="{Binding CopyMessageCommand}"
+                                                    Style="{StaticResource GhostButtonStyle}"
+                                                    Foreground="{DynamicResource AccentPrimaryBrush}"
+                                                    FontSize="11.5"
+                                                    Padding="6,2">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE8C8;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource AccentPrimaryBrush}" />
+                                                    <TextBlock Text="Copy Message" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+
+                                        <Border Background="{DynamicResource BgInputBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Padding="11"
+                                                Margin="0,0,0,16">
+                                            <TextBox Text="{Binding SelectedDetail.FormattedMessage, Mode=OneWay}"
+                                                     IsReadOnly="True"
+                                                     Background="Transparent"
+                                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                                     BorderThickness="0"
+                                                     Padding="0"
+                                                     TextWrapping="Wrap"
+                                                     FontFamily="{StaticResource UiFont}"
+                                                     FontSize="12.5"
+                                                     VerticalScrollBarVisibility="Auto"
+                                                     MaxHeight="240" />
+                                        </Border>
+
+                                        <TextBlock Text="INVESTIGATOR NOTE"
+                                                   Style="{StaticResource SectionLabelStyle}"
+                                                   Margin="0,0,0,6" />
+                                        <Grid Margin="0,0,0,16">
+                                            <TextBox x:Name="NoteBox"
+                                                     Text="{Binding BookmarkNoteDraft, UpdateSourceTrigger=LostFocus}"
+                                                     Style="{StaticResource ModernTextBoxStyle}"
+                                                     Height="32"
+                                                     FontSize="12" />
+                                            <TextBlock Text="Add bookmark note (saves automatically)..."
+                                                       IsHitTestVisible="False"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="10,0,8,0"
+                                                       FontSize="11.5"
+                                                       Visibility="{Binding Text, ElementName=NoteBox, Converter={StaticResource EmptyToVis}}" />
+                                        </Grid>
+
+                                        <TextBlock Text="SYSTEM METADATA"
+                                                   Style="{StaticResource SectionLabelStyle}"
+                                                   Margin="0,0,0,6" />
+
+                                        <Border Background="{DynamicResource BgInputBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Padding="12,8">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="105" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                    <RowDefinition Height="Auto" />
+                                                </Grid.RowDefinitions>
+
+                                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Channel" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding SelectedEvent.Channel, Mode=OneWay}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="12" />
+
+                                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Computer" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding SelectedEvent.MachineName, Mode=OneWay}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="12" />
+
+                                                <TextBlock Grid.Row="2" Grid.Column="0" Text="User / SID" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding SelectedEvent.UserDisplay, Mode=OneWay}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="12" />
+
+                                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Process ID" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding SelectedEvent.ProcessId, Mode=OneWay, TargetNullValue='N/A'}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+
+                                                <TextBlock Grid.Row="4" Grid.Column="0" Text="Thread ID" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding SelectedEvent.ThreadId, Mode=OneWay, TargetNullValue='N/A'}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontFamily="{StaticResource MonoFont}" FontSize="11.5" />
+
+                                                <TextBlock Grid.Row="5" Grid.Column="0" Text="Task" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding SelectedEvent.TaskName, Mode=OneWay}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="12" />
+
+                                                <TextBlock Grid.Row="6" Grid.Column="0" Text="Opcode" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding SelectedEvent.OpcodeName, Mode=OneWay}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="12" />
+
+                                                <TextBlock Grid.Row="7" Grid.Column="0" Text="Keywords" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="7" Grid.Column="1" Text="{Binding SelectedEvent.KeywordsDisplay, Mode=OneWay}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="12" />
+
+                                                <TextBlock Grid.Row="8" Grid.Column="0" Text="UTC Time" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="0,4" FontSize="12" />
+                                                <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding SelectedEvent.TimeCreatedUtc, Mode=OneWay, StringFormat='yyyy-MM-dd HH:mm:ss.fffZ'}" IsReadOnly="True" Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4" FontSize="11.5" FontFamily="{StaticResource MonoFont}" />
+                                            </Grid>
+                                        </Border>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </TabItem>
+
+                            <!-- Tab 2: Event Data Fields -->
+                            <TabItem Header="Event Data">
+                                <Border Margin="12"
+                                        Background="{DynamicResource BgInputBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        ClipToBounds="True">
+                                    <DataGrid ItemsSource="{Binding SelectedDetail.DataFields}"
+                                              Style="{StaticResource ModernDataGridStyle}"
+                                              ColumnHeaderStyle="{StaticResource ModernDataGridColumnHeaderStyle}"
+                                              CellStyle="{StaticResource ModernDataGridCellStyle}"
+                                              Background="Transparent"
+                                              RowHeight="30">
+                                        <DataGrid.RowStyle>
+                                            <Style TargetType="DataGridRow" BasedOn="{StaticResource ModernDataGridRowStyle}">
+                                                <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                                <Setter Property="ContextMenu" Value="{StaticResource EventFieldContextMenu}" />
+                                            </Style>
+                                        </DataGrid.RowStyle>
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="SECTION" Binding="{Binding Section}" Width="78">
+                                                <DataGridTextColumn.ElementStyle>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GridTextCellStyle}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+                                                        <Setter Property="FontSize" Value="11" />
+                                                    </Style>
+                                                </DataGridTextColumn.ElementStyle>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Header="FIELD" Binding="{Binding Name}" Width="140">
+                                                <DataGridTextColumn.ElementStyle>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource GridTextCellStyle}">
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </Style>
+                                                </DataGridTextColumn.ElementStyle>
+                                            </DataGridTextColumn>
+                                            <DataGridTextColumn Header="VALUE" Binding="{Binding Value}" Width="*" ElementStyle="{StaticResource GridMonoCellStyle}" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </Border>
+                            </TabItem>
+
+                            <!-- Tab 3: XML -->
+                            <TabItem Header="XML">
+                                <Grid Margin="12">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Button Command="{Binding CopyXmlCommand}"
+                                            Style="{StaticResource ModernButtonStyle}"
+                                            HorizontalAlignment="Right"
+                                            Height="28"
+                                            Margin="0,0,0,8"
+                                            Padding="10,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE8C8;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" />
+                                            <TextBlock Text="Copy XML" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Border Grid.Row="1"
+                                            Background="{DynamicResource BgInputBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10">
+                                        <controls:XmlSyntaxViewer x:Name="XmlViewer"
+                                                                  XmlText="{Binding SelectedDetail.PrettyXml, FallbackValue=''}" />
+                                    </Border>
+                                </Grid>
+                            </TabItem>
+
+                            <!-- Tab 4: JSON -->
+                            <TabItem Header="JSON">
+                                <Grid Margin="12">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+                                    <Button Command="{Binding CopyJsonCommand}"
+                                            Style="{StaticResource ModernButtonStyle}"
+                                            HorizontalAlignment="Right"
+                                            Height="28"
+                                            Margin="0,0,0,8"
+                                            Padding="10,0">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE8C8;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" />
+                                            <TextBlock Text="Copy JSON" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Border Grid.Row="1"
+                                            Background="{DynamicResource BgInputBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="7"
+                                            Padding="10">
+                                        <TextBox Text="{Binding SelectedDetail.PrettyJson, Mode=OneWay, FallbackValue=''}"
+                                                 IsReadOnly="True"
+                                                 Background="Transparent"
+                                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                                 BorderThickness="0"
+                                                 Padding="0"
+                                                 FontFamily="{StaticResource MonoFont}"
+                                                 FontSize="12"
+                                                 VerticalScrollBarVisibility="Auto"
+                                                 HorizontalScrollBarVisibility="Auto" />
+                                    </Border>
+                                </Grid>
+                            </TabItem>
+                        </TabControl>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 5. BOTTOM STATUS BAR -->
+        <Border Grid.Row="4"
+                Background="{DynamicResource BgSurfaceBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="14,5">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="7" Height="7" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource AccentPrimaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsLiveTailing}" Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock Text="{Binding StatusMessage}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontSize="11.5"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="  •  Resolving message templates..."
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="11.5"
+                               VerticalAlignment="Center"
+                               Visibility="{Binding IsHydrating, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding QueryStatsText}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontFamily="{StaticResource MonoFont}"
+                               FontSize="11"
+                               Margin="0,0,14,0"
+                               VerticalAlignment="Center" />
+
+                    <Button Command="{Binding RestartAsAdminCommand}"
+                            Style="{StaticResource GhostButtonStyle}"
+                            Padding="8,2"
+                            IsEnabled="{Binding IsRunningAsAdministrator, Converter={StaticResource InverseBoolToVis}}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xEA18;" Style="{StaticResource FluentGlyphStyle}" FontSize="11" Margin="0,0,5,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding PrivilegeLabel}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
